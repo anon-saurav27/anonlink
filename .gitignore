@@ -1,0 +1,19 @@
+# Local server user data (never commit private files/chats)
+AnonLink-Data/
+anonlink-data/
+
+# Node / OS
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+
+# Android build caches & local SDK paths
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/app/*.iml
+android/.kotlin/

@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      var s = localStorage.getItem('color-scheme');
+      if (s === 'light' || s === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = s;
+        document.documentElement.dataset.theme = s;
+      }
+    } catch (e) {}
+  </script>
+  <meta name="theme-color" content="#1E5EFF">
+  <title>AnonLink — LAN Group Chat, Gallery &amp; Files</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left LAN Group Sidebar (desktop) -->
+    <aside class="sidebar" aria-label="Group server and connected members">
+      <div class="brand-row">
+        <img src="/icon.svg" alt="" width="34" height="34" class="brand-icon">
+        <div class="brand-text">
+          <div class="brand-name" id="sidebar-group-name">AnonLink</div>
+          <div class="lan-status" id="sidebar-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="sidebar-status-text">Connecting…</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Server Identity Card -->
+      <section class="server-card" aria-label="Group server details">
+        <div class="server-card-top">
+          <span class="role-badge is-server">SERVER</span>
+          <span class="lock-pill" id="sidebar-lock-pill">Open</span>
+        </div>
+        <div class="server-host-name" id="sidebar-host-name">Local Host</div>
+        <div class="server-ip-line" id="sidebar-server-ip">Detecting IP…</div>
+        <div class="server-role-note" id="sidebar-your-role"></div>
+        <div class="qr-card" id="sidebar-qr"></div>
+        <div class="url-copy-row">
+          <code class="lan-url-text" id="sidebar-url">Detecting LAN…</code>
+          <button type="button" class="icon-btn" id="btn-copy-url" title="Copy server link" aria-label="Copy server link">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <section class="side-block side-block-grow">
+        <h2 class="side-heading">Group members <span class="count-badge" id="online-count">0</span></h2>
+        <ul class="device-list" id="sidebar-devices"></ul>
+      </section>
+
+      <div class="side-footer">
+        <div class="storage-summary">
+          <span id="storage-used">0 B stored</span>
+          <span id="item-total">0 items</span>
+        </div>
+        <button type="button" class="side-settings-btn" id="btn-open-settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          <span>Group &amp; Server</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main workspace -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-hub-btn" id="btn-mobile-hub" aria-label="Open group and server settings">
+            <img src="/icon.svg" alt="" width="28" height="28" class="brand-icon">
+            <div class="mobile-hub-meta">
+              <div class="mobile-hub-title" id="mobile-group-name">AnonLink</div>
+              <div class="mobile-hub-sub">
+                <span class="status-dot" id="mobile-status-dot" aria-hidden="true"></span>
+                <span class="role-badge is-server" id="mobile-role-badge">SERVER</span>
+                <span id="mobile-server-ip">LAN</span>
+              </div>
+            </div>
+          </button>
+
+          <nav class="view-tabs" aria-label="Views">
+            <button type="button" class="tab-btn is-active" data-view="chat">Chat</button>
+            <button type="button" class="tab-btn" data-view="gallery">Gallery</button>
+            <button type="button" class="tab-btn" data-view="notes">Notes</button>
+            <button type="button" class="tab-btn" data-view="files">Files</button>
+          </nav>
+        </div>
+
+        <div class="topbar-right">
+          <label class="search-wrap desktop-search">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="search" id="search-input" placeholder="Search messages, files, dates…" autocomplete="off">
+          </label>
+          <button type="button" class="icon-btn mobile-search-toggle" id="btn-mobile-search" aria-label="Search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </button>
+          <button type="button" class="pill-btn" id="btn-toggle-select" aria-pressed="false" title="Select multiple items">Select</button>
+          <button type="button" class="pill-btn" id="btn-toggle-pinned" aria-pressed="false" title="Show pinned items">Pinned</button>
+          <button type="button" class="pill-btn mobile-date-btn" id="btn-mobile-dates" aria-label="Jump to date">Dates</button>
+        </div>
+      </header>
+
+      <!-- Collapsible Mobile Search Bar -->
+      <div class="mobile-search-bar" id="mobile-search-bar" hidden>
+        <input type="search" id="mobile-search-input" placeholder="Search messages, notes, files, dates…" autocomplete="off">
+        <button type="button" class="text-btn" id="btn-close-mobile-search">Cancel</button>
+      </div>
+
+      <!-- Server Open Password Notice (Server device only, when no password set) -->
+      <div class="server-alert-bar" id="server-open-banner" hidden>
+        <span>Server is open on Wi-Fi without a password.</span>
+        <div class="server-alert-actions">
+          <button type="button" class="btn btn-primary btn-xs" id="btn-banner-set-pw">Set password</button>
+          <button type="button" class="icon-btn" id="btn-banner-dismiss" aria-label="Dismiss notice">✕</button>
+        </div>
+      </div>
+
+      <!-- Active sub-filters bar (Gallery / Files / Active date chip) -->
+      <div class="subbar" id="subbar" hidden>
+        <div class="filter-chips" id="subbar-filters"></div>
+        <button type="button" class="active-date-chip" id="active-date-chip" hidden></button>
+      </div>
+
+      <div class="content-grid">
+        <main class="feed-scroll" id="feed-scroll">
+          <div class="feed-inner" id="feed-inner">
+            <div class="empty-state" id="empty-state">
+              <div class="empty-title">Connecting to AnonLink…</div>
+              <p class="empty-copy">Everything is stored inside one folder on the server device with categorized subfolders.</p>
+            </div>
+          </div>
+        </main>
+
+        <!-- Right Date Jump Rail (desktop) -->
+        <aside class="date-rail" aria-label="Jump to date">
+          <div class="date-rail-title">Dates</div>
+          <ul class="date-rail-list" id="date-rail-list"></ul>
+        </aside>
+      </div>
+
+      <!-- Multi-Select Batch Action Bar -->
+      <div class="batch-bar" id="batch-bar" hidden>
+        <div class="batch-bar-left">
+          <strong id="batch-count">0 selected</strong>
+          <button type="button" class="text-btn" id="btn-batch-all">Select all</button>
+        </div>
+        <div class="batch-bar-actions">
+          <button type="button" class="btn btn-primary btn-xs" id="btn-batch-zip">Download ZIP</button>
+          <button type="button" class="btn btn-danger-outline btn-xs" id="btn-batch-delete">Delete</button>
+          <button type="button" class="btn btn-secondary btn-xs" id="btn-batch-done">Done</button>
+        </div>
+      </div>
+
+      <!-- Transfer Queue Bar -->
+      <div class="transfer-bar" id="transfer-bar" hidden>
+        <div class="transfer-head">
+          <span id="transfer-summary">Uploading…</span>
+          <button type="button" class="text-btn" id="btn-clear-transfers" hidden>Dismiss</button>
+        </div>
+        <div class="transfer-list" id="transfer-list"></div>
+      </div>
+
+      <!-- Bottom Composer Dock -->
+      <footer class="composer-dock" id="composer-dock" aria-label="Send message, note, media, file, or folder">
+        <div class="reply-banner" id="reply-banner" hidden>
+          <span id="reply-banner-text"></span>
+          <button type="button" class="icon-btn" id="btn-cancel-reply" aria-label="Cancel reply">✕</button>
+        </div>
+        <div class="composer-row">
+          <button type="button" class="attach-plus-btn" id="btn-open-attach" title="Attach media, file, folder, or note" aria-label="Attach">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+
+          <div class="composer-tools desktop-tools">
+            <button type="button" class="tool-btn" id="btn-pick-media" title="Send photos or videos" aria-label="Send photos or videos">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+              <span class="tool-label">Media</span>
+            </button>
+            <button type="button" class="tool-btn" id="btn-pick-file" title="Send any file (no size limit)" aria-label="Send any file">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+              <span class="tool-label">File</span>
+            </button>
+            <button type="button" class="tool-btn" id="btn-pick-folder" title="Send an entire folder" aria-label="Send a folder">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+              <span class="tool-label">Folder</span>
+            </button>
+            <button type="button" class="tool-btn" id="btn-new-note" title="Create a note" aria-label="New note">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+              <span class="tool-label">Note</span>
+            </button>
+            <button type="button" class="tool-btn" id="btn-send-clipboard" title="Paste and send clipboard text" aria-label="Paste and send clipboard">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+              <span class="tool-label">Paste</span>
+            </button>
+          </div>
+
+          <textarea id="composer-input" rows="1" placeholder="Message group or paste image…"></textarea>
+          <button type="button" class="send-btn" id="btn-send" aria-label="Send message">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+      </footer>
+
+      <!-- Floating quick-add button for non-chat tabs on mobile -->
+      <button type="button" class="mobile-fab" id="btn-mobile-fab" aria-label="Add media, file, folder, or note" hidden>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+
+      <!-- Mobile Bottom Navigation Bar -->
+      <nav class="mobile-bottom-nav" aria-label="Primary navigation">
+        <button type="button" class="bnav-btn is-active" data-view="chat">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Chat</span>
+        </button>
+        <button type="button" class="bnav-btn" data-view="gallery">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+          <span>Gallery</span>
+        </button>
+        <button type="button" class="bnav-btn" data-view="notes">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span>Notes</span>
+        </button>
+        <button type="button" class="bnav-btn" data-view="files">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+          <span>Files</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Hidden file/folder inputs -->
+  <input type="file" id="input-media" accept="image/*,video/*" multiple hidden>
+  <input type="file" id="input-files" multiple hidden>
+  <input type="file" id="input-folder" webkitdirectory directory multiple hidden>
+
+  <!-- Drag & Drop full-screen overlay -->
+  <div class="drop-overlay" id="drop-overlay" hidden>
+    <div class="drop-card">
+      <div class="drop-title">Drop files or folders to send</div>
+      <div class="drop-sub">No size limit • Every file type supported • Auto-sorted into server subfolders</div>
+    </div>
+  </div>
+
+  <!-- Toast feedback -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Mobile Attachment Sheet Dialog -->
+  <dialog id="dialog-attach" class="modal modal-sheet" closedby="any" aria-labelledby="attach-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="modal-header">
+      <h1 id="attach-title" class="modal-title">Share to group</h1>
+      <form method="dialog"><button type="submit" class="icon-btn" aria-label="Close">✕</button></form>
+    </div>
+    <div class="attach-grid">
+      <button type="button" class="attach-tile" data-attach="media">
+        <span class="attach-tile-icon is-media">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+        </span>
+        <span class="attach-tile-label">Photos &amp; Videos</span>
+        <span class="attach-tile-sub">Gallery media</span>
+      </button>
+      <button type="button" class="attach-tile" data-attach="file">
+        <span class="attach-tile-icon is-file">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </span>
+        <span class="attach-tile-label">Any File</span>
+        <span class="attach-tile-sub">No size limit</span>
+      </button>
+      <button type="button" class="attach-tile" data-attach="folder">
+        <span class="attach-tile-icon is-folder">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+        </span>
+        <span class="attach-tile-label">Send Folder</span>
+        <span class="attach-tile-sub">Keeps subfolders</span>
+      </button>
+      <button type="button" class="attach-tile" data-attach="note">
+        <span class="attach-tile-icon is-note">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+        </span>
+        <span class="attach-tile-label">New Note</span>
+        <span class="attach-tile-sub">Text &amp; checklist</span>
+      </button>
+      <button type="button" class="attach-tile attach-tile-wide" data-attach="clipboard">
+        <span class="attach-tile-icon is-clip">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+        </span>
+        <span class="attach-tile-label">Paste &amp; Send Clipboard</span>
+        <span class="attach-tile-sub">Instant link or text bounce</span>
+      </button>
+    </div>
+  </dialog>
+
+  <!-- Lightbox Dialog -->
+  <dialog id="dialog-lightbox" class="modal modal-lightbox" closedby="any" aria-labelledby="lightbox-title">
+    <div class="lightbox-header">
+      <div class="lightbox-meta">
+        <h1 id="lightbox-title" class="lightbox-title">Preview</h1>
+        <div id="lightbox-sub" class="lightbox-sub"></div>
+      </div>
+      <div class="lightbox-actions">
+        <a id="lightbox-download" class="btn btn-secondary" download>Download</a>
+        <button type="button" id="lightbox-delete" class="btn btn-danger-outline">Delete</button>
+        <form method="dialog"><button type="submit" class="icon-btn" aria-label="Close preview">✕</button></form>
+      </div>
+    </div>
+    <div class="lightbox-stage" id="lightbox-stage">
+      <button type="button" class="lightbox-nav lightbox-prev" id="lightbox-prev" aria-label="Previous item">‹</button>
+      <div class="lightbox-media" id="lightbox-media"></div>
+      <button type="button" class="lightbox-nav lightbox-next" id="lightbox-next" aria-label="Next item">›</button>
+    </div>
+  </dialog>
+
+  <!-- Folder Browser Dialog -->
+  <dialog id="dialog-folder" class="modal modal-wide" closedby="any" aria-labelledby="folder-dialog-title">
+    <div class="modal-header">
+      <div>
+        <h1 id="folder-dialog-title" class="modal-title">Folder</h1>
+        <div id="folder-dialog-sub" class="modal-sub"></div>
+      </div>
+      <div class="modal-header-actions">
+        <a id="folder-download-zip" class="btn btn-primary" download>Download ZIP</a>
+        <form method="dialog"><button type="submit" class="icon-btn" aria-label="Close folder browser">✕</button></form>
+      </div>
+    </div>
+    <div class="folder-body">
+      <div class="folder-toolbar">
+        <input type="search" id="folder-search" placeholder="Filter files inside folder…" autocomplete="off">
+      </div>
+      <div class="folder-tree" id="folder-tree"></div>
+    </div>
+  </dialog>
+
+  <!-- Note Editor Dialog -->
+  <dialog id="dialog-note" class="modal" closedby="closerequest" aria-labelledby="note-dialog-title">
+    <form id="note-form" class="modal-form">
+      <div class="modal-header">
+        <h1 id="note-dialog-title" class="modal-title">New note</h1>
+        <button type="button" class="icon-btn" id="btn-close-note" aria-label="Close note editor">✕</button>
+      </div>
+      <div class="field-group">
+        <label for="note-title-input">Title</label>
+        <input type="text" id="note-title-input" placeholder="Quick note title" maxlength="160">
+      </div>
+      <div class="field-group">
+        <label for="note-body-input">Content <span class="hint">(use "- [ ] " for checklists)</span></label>
+        <textarea id="note-body-input" rows="8" placeholder="Write notes, links, commands, or checklists…" required autofocus></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btn-cancel-note">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btn-save-note">Save note</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Group & Server Dialog -->
+  <dialog id="dialog-settings" class="modal" closedby="any" aria-labelledby="settings-dialog-title">
+    <div class="modal-header">
+      <div>
+        <h1 id="settings-dialog-title" class="modal-title">Group &amp; Server</h1>
+        <div class="modal-sub" id="settings-role-subtitle">Connected to LAN group</div>
+      </div>
+      <form method="dialog"><button type="submit" class="icon-btn" aria-label="Close">✕</button></form>
+    </div>
+    <div class="settings-body">
+      <!-- Server Info + QR -->
+      <section class="settings-section">
+        <div class="server-card-top">
+          <h2 class="settings-heading">Server host</h2>
+          <span class="role-badge is-server">SERVER</span>
+        </div>
+        <div class="server-summary-grid">
+          <div><span class="meta-label">Group</span><strong id="settings-group-name">—</strong></div>
+          <div><span class="meta-label">Server device</span><strong id="settings-host-name">—</strong></div>
+          <div><span class="meta-label">Server IP</span><strong class="mono" id="settings-server-ip">—</strong></div>
+          <div><span class="meta-label">Auth</span><strong id="settings-auth-status">Open</strong></div>
+        </div>
+        <div class="settings-qr-wrap">
+          <div class="qr-card qr-card-lg" id="settings-qr"></div>
+          <div class="url-list" id="settings-url-list"></div>
+        </div>
+      </section>
+
+      <!-- Server-Only Password & Group Controls -->
+      <section class="settings-section" id="server-admin-section" hidden>
+        <h2 class="settings-heading">Server security &amp; password (Server only)</h2>
+        <p class="settings-copy">Create or change the group password here. Clients must enter this password to join your server.</p>
+        <div class="field-plain">
+          <label for="group-name-input">Group name</label>
+          <input type="text" id="group-name-input" maxlength="80" placeholder="Home LAN Group">
+        </div>
+        <div class="field-plain">
+          <label for="group-password-input">Group password</label>
+          <div class="pw-row">
+            <input type="password" id="group-password-input" placeholder="Enter new password to lock group" autocomplete="new-password">
+            <button type="button" class="btn btn-secondary" data-toggle-pw="group-password-input">Show</button>
+          </div>
+        </div>
+        <div class="admin-btn-row">
+          <button type="button" class="btn btn-primary" id="btn-save-server-config">Save group settings</button>
+          <button type="button" class="btn btn-danger-outline" id="btn-clear-group-pw" hidden>Remove password</button>
+        </div>
+      </section>
+
+      <!-- Read-only notice for Clients -->
+      <section class="settings-section" id="client-auth-notice" hidden>
+        <h2 class="settings-heading">Your connection</h2>
+        <p class="settings-copy" id="client-auth-copy">You are joined as a Client. The group password and member removal are controlled by the Server device.</p>
+        <div>
+          <button type="button" class="btn btn-danger-outline" id="btn-leave-group">Leave / Switch password</button>
+        </div>
+      </section>
+
+      <!-- Single Server Folder & Subfolders Breakdown -->
+      <section class="settings-section" id="storage-section">
+        <h2 class="settings-heading">Server storage folder</h2>
+        <p class="settings-copy mono" id="storage-root-path">AnonLink-Data/</p>
+        <div class="subfolder-grid" id="subfolder-grid"></div>
+      </section>
+
+      <!-- Group Members -->
+      <section class="settings-section">
+        <h2 class="settings-heading">Group members</h2>
+        <ul class="device-list" id="settings-devices"></ul>
+      </section>
+
+      <section class="settings-section" id="android-switch-section" hidden>
+        <h2 class="settings-heading">Wi-Fi Server Connection</h2>
+        <button type="button" class="btn btn-secondary" id="btn-android-switch">Switch / Find Wi-Fi Server</button>
+      </section>
+
+      <!-- This Device Name -->
+      <section class="settings-section">
+        <h2 class="settings-heading">This device name</h2>
+        <div class="inline-form">
+          <input type="text" id="settings-device-name" maxlength="40" placeholder="My Phone">
+          <button type="button" class="btn btn-primary" id="btn-save-device">Save</button>
+        </div>
+      </section>
+
+      <!-- Theme -->
+      <section class="settings-section">
+        <h2 class="settings-heading">Appearance</h2>
+        <div class="segmented" role="group" aria-label="Color theme">
+          <button type="button" class="seg-btn" data-theme="system">System</button>
+          <button type="button" class="seg-btn" data-theme="light">Light</button>
+          <button type="button" class="seg-btn" data-theme="dark">Dark</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <!-- Mobile Date Picker Dialog -->
+  <dialog id="dialog-dates" class="modal modal-sheet" closedby="any" aria-labelledby="dates-dialog-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="modal-header">
+      <h1 id="dates-dialog-title" class="modal-title">Jump to date</h1>
+      <form method="dialog"><button type="submit" class="icon-btn" aria-label="Close date list">✕</button></form>
+    </div>
+    <ul class="date-rail-list modal-date-list" id="mobile-date-list"></ul>
+  </dialog>
+
+  <!-- Confirm Delete Dialog -->
+  <dialog id="dialog-confirm" class="modal modal-compact" closedby="closerequest" aria-labelledby="confirm-title">
+    <h1 id="confirm-title" class="modal-title">Delete item?</h1>
+    <p id="confirm-copy" class="settings-copy">This removes the item from the server folder.</p>
+    <form method="dialog" class="modal-footer">
+      <button value="cancel" class="btn btn-secondary" autofocus>Cancel</button>
+      <button value="delete" class="btn btn-danger">Delete</button>
+    </form>
+  </dialog>
+
+  <!-- Join Group (Client Password Auth) Dialog -->
+  <dialog id="dialog-join" class="modal modal-compact" closedby="none" aria-labelledby="join-title">
+    <form id="join-form" class="modal-form">
+      <div class="join-brand">
+        <img src="/icon.svg" alt="" width="40" height="40" class="brand-icon">
+        <div>
+          <h1 id="join-title" class="modal-title">Join AnonLink Group</h1>
+          <div class="modal-sub" id="join-server-meta">Server • 192.168.1.x</div>
+        </div>
+      </div>
+      <p class="settings-copy" id="join-reason-copy" style="margin-top:8px">Enter the password created on the server to join this group.</p>
+      <div class="field-plain" style="margin-top:12px">
+        <label for="join-device-input">Your device name</label>
+        <input type="text" id="join-device-input" maxlength="40" placeholder="Android Phone" required>
+      </div>
+      <div class="field-plain" style="margin-top:10px">
+        <label for="join-password-input">Group password</label>
+        <div class="pw-row">
+          <input type="password" id="join-password-input" placeholder="Password from server" autofocus required>
+          <button type="button" class="btn btn-secondary" data-toggle-pw="join-password-input">Show</button>
+        </div>
+        <div class="error-text" id="join-error" hidden></div>
+      </div>
+      <div class="modal-footer" style="padding:16px 0 0">
+        <button type="submit" class="btn btn-primary" style="width:100%">Join Server</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/qr.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

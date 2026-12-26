@@ -1,0 +1,15 @@
+{
+  "name": "anonlink",
+  "version": "1.0.0",
+  "description": "LAN-first personal chat, notes, date-organized gallery, and unlimited-size file & folder transfer app",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server/server.js",
+    "sync-android": "node scripts/sync-webapp.mjs",
+    "test": "node scripts/verify-server.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

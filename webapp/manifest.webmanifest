@@ -1,0 +1,17 @@
+{
+  "name": "AnonLink",
+  "short_name": "AnonLink",
+  "description": "Private LAN chat, notes, date gallery, and unlimited-size file & folder transfer.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101215",
+  "theme_color": "#1E5EFF",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
