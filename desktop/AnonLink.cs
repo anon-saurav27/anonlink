@@ -11,232 +11,93 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("AnonLink")]
 [assembly: AssemblyDescription("Private LAN group chat, notes, gallery, and unlimited file & folder transfer app")]
 [assembly: AssemblyCompany("AnonLink")]
 [assembly: AssemblyProduct("AnonLink Desktop")]
-[assembly: AssemblyVersion("1.2.2.0")]
-[assembly: AssemblyFileVersion("1.2.2.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace AnonLinkDesktop
 {
-    internal static class NativeTaskbar
+    internal static class NativeWin32
     {
         public const string AppUserModelId = "AnonLink.Desktop.App";
-
-        private const int WM_SETICON = 0x0080;
-        private static readonly IntPtr ICON_SMALL = IntPtr.Zero;
-        private static readonly IntPtr ICON_BIG = new IntPtr(1);
+        public static readonly IntPtr HWND_BROADCAST = new IntPtr(0xffff);
+        public static uint WM_ANONLINK_SHOW;
 
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
         public static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
 
-        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-        private static extern uint ExtractIconEx(string lpszFile, int nIconIndex, out IntPtr phiconLarge, out IntPtr phiconSmall, uint nIcons);
-
         [DllImport("user32.dll")]
-        private static extern bool DestroyIcon(IntPtr hIcon);
-
-        [DllImport("user32.dll", CharSet = CharSet.Auto)]
-        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
-
-        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-
-        [DllImport("user32.dll")]
-        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
-
-        [DllImport("user32.dll")]
-        private static extern bool IsWindowVisible(IntPtr hWnd);
+        public static extern bool SetProcessDpiAwarenessContext(IntPtr dpiContext);
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+        public static extern uint RegisterWindowMessage(string lpString);
 
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+        [DllImport("user32.dll")]
+        public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
-        [DllImport("shell32.dll")]
-        private static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore propertyStore);
+        [DllImport("dwmapi.dll")]
+        public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
-        [DllImport("ole32.dll")]
-        private static extern int PropVariantClear(ref PROPVARIANT pvar);
-
-        [ComImport]
-        [Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
-        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IPropertyStore
+        public static void ApplyDarkTitleBar(IntPtr hwnd)
         {
-            [PreserveSig] int GetCount(out uint cProps);
-            [PreserveSig] int GetAt(uint iProp, out PROPERTYKEY pkey);
-            [PreserveSig] int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
-            [PreserveSig] int SetValue(ref PROPERTYKEY key, ref PROPVARIANT pv);
-            [PreserveSig] int Commit();
-        }
-
-        [StructLayout(LayoutKind.Sequential, Pack = 4)]
-        private struct PROPERTYKEY
-        {
-            public Guid fmtid;
-            public uint pid;
-            public PROPERTYKEY(Guid guid, uint id) { fmtid = guid; pid = id; }
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct PROPVARIANT
-        {
-            public ushort vt;
-            public ushort wReserved1;
-            public ushort wReserved2;
-            public ushort wReserved3;
-            public IntPtr pwszVal;
-            public IntPtr padding;
-        }
-
-        private static readonly Guid PKEY_AppUserModel_Guid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
-        private static PROPERTYKEY PKEY_RelaunchCommand = new PROPERTYKEY(PKEY_AppUserModel_Guid, 2);
-        private static PROPERTYKEY PKEY_RelaunchIconResource = new PROPERTYKEY(PKEY_AppUserModel_Guid, 3);
-        private static PROPERTYKEY PKEY_RelaunchDisplayNameResource = new PROPERTYKEY(PKEY_AppUserModel_Guid, 4);
-        private static PROPERTYKEY PKEY_AppUserModelID = new PROPERTYKEY(PKEY_AppUserModel_Guid, 5);
-        private const ushort VT_LPWSTR = 31;
-
-        private static void SetStringProp(IPropertyStore store, ref PROPERTYKEY key, string value)
-        {
-            PROPVARIANT pv = new PROPVARIANT();
-            pv.vt = VT_LPWSTR;
-            pv.pwszVal = Marshal.StringToCoTaskMemUni(value);
             try
             {
-                store.SetValue(ref key, ref pv);
-            }
-            finally
-            {
-                PropVariantClear(ref pv);
-            }
-        }
-
-        private static IntPtr FindAnonLinkAppWindow()
-        {
-            IntPtr found = IntPtr.Zero;
-            StringBuilder titleBuf = new StringBuilder(512);
-            StringBuilder classBuf = new StringBuilder(256);
-
-            EnumWindows((hwnd, lParam) =>
-            {
-                if (!IsWindowVisible(hwnd)) return true;
-                titleBuf.Clear();
-                GetWindowText(hwnd, titleBuf, titleBuf.Capacity);
-                string title = titleBuf.ToString();
-                if (title.IndexOf("AnonLink", StringComparison.OrdinalIgnoreCase) < 0) return true;
-
-                classBuf.Clear();
-                GetClassName(hwnd, classBuf, classBuf.Capacity);
-                string cls = classBuf.ToString();
-                if (cls.StartsWith("Chrome_WidgetWin", StringComparison.OrdinalIgnoreCase))
+                bool isDark = false;
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", false))
                 {
-                    found = hwnd;
-                    return false;
-                }
-                return true;
-            }, IntPtr.Zero);
-
-            return found;
-        }
-
-        private static void ApplyToWindow(IntPtr hwnd, string exePath)
-        {
-            // 1. Set explicit AppUserModelID + Relaunch metadata so Windows ungroups from Edge/Chrome
-            try
-            {
-                Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
-                IPropertyStore store;
-                if (SHGetPropertyStoreForWindow(hwnd, ref iid, out store) == 0 && store != null)
-                {
-                    SetStringProp(store, ref PKEY_AppUserModelID, AppUserModelId);
-                    SetStringProp(store, ref PKEY_RelaunchCommand, "\"" + exePath + "\"");
-                    SetStringProp(store, ref PKEY_RelaunchIconResource, exePath + ",0");
-                    SetStringProp(store, ref PKEY_RelaunchDisplayNameResource, "AnonLink");
-                    store.Commit();
-                    Marshal.ReleaseComObject(store);
-                }
-            }
-            catch { }
-
-            // 2. Replace window small & big icon handles with AnonLink.exe's embedded icon
-            try
-            {
-                IntPtr hLarge = IntPtr.Zero;
-                IntPtr hSmall = IntPtr.Zero;
-                ExtractIconEx(exePath, 0, out hLarge, out hSmall, 1);
-                if (hLarge != IntPtr.Zero) SendMessage(hwnd, WM_SETICON, ICON_BIG, hLarge);
-                if (hSmall != IntPtr.Zero) SendMessage(hwnd, WM_SETICON, ICON_SMALL, hSmall);
-            }
-            catch { }
-        }
-
-        public static void ApplyIconAsync(string exePath)
-        {
-            ThreadPool.QueueUserWorkItem(_ =>
-            {
-                try
-                {
-                    IntPtr hwnd = IntPtr.Zero;
-                    for (int i = 0; i < 40; i++)
+                    if (key != null)
                     {
-                        hwnd = FindAnonLinkAppWindow();
-                        if (hwnd != IntPtr.Zero) break;
-                        Thread.Sleep(150);
+                        object v = key.GetValue("AppsUseLightTheme");
+                        if (v is int && (int)v == 0) isDark = true;
                     }
-                    if (hwnd == IntPtr.Zero) return;
-                    ApplyToWindow(hwnd, exePath);
-                    // Re-apply after Chromium finishes painting the favicon/title
-                    Thread.Sleep(1500);
-                    ApplyToWindow(hwnd, exePath);
-                    Thread.Sleep(2500);
-                    ApplyToWindow(hwnd, exePath);
                 }
-                catch { }
-            });
+                int val = isDark ? 1 : 0;
+                DwmSetWindowAttribute(hwnd, 20, ref val, sizeof(int));
+            }
+            catch { }
         }
     }
+
     static class Program
     {
         private const string MutexName = @"Local\AnonLinkDesktopApp_8787";
-        private const int ServerPort = 8787;
 
         [STAThread]
         static void Main(string[] args)
         {
-            try { NativeTaskbar.SetCurrentProcessExplicitAppUserModelID(NativeTaskbar.AppUserModelId); } catch { }
+            try { NativeWin32.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { }
+            try { NativeWin32.SetCurrentProcessExplicitAppUserModelID(NativeWin32.AppUserModelId); } catch { }
+            NativeWin32.WM_ANONLINK_SHOW = NativeWin32.RegisterWindowMessage("ANONLINK_SHOW_WINDOW");
 
             bool backgroundMode = false;
-            bool openOnly = false;
             foreach (string arg in args)
             {
                 if (string.Equals(arg, "--background", StringComparison.OrdinalIgnoreCase)) backgroundMode = true;
-                if (string.Equals(arg, "--open", StringComparison.OrdinalIgnoreCase)) openOnly = true;
             }
 
             string projectRoot = FindProjectRoot();
-            if (openOnly)
-            {
-                OpenAppWindow("http://localhost:" + ServerPort);
-                return;
-            }
-
             bool createdNew;
             using (Mutex mutex = new Mutex(true, MutexName, out createdNew))
             {
                 if (!createdNew)
                 {
-                    // Already running in System Tray — just open the desktop window
-                    if (!backgroundMode) OpenAppWindow("http://localhost:" + ServerPort);
+                    if (!backgroundMode && NativeWin32.WM_ANONLINK_SHOW != 0)
+                    {
+                        NativeWin32.PostMessage(NativeWin32.HWND_BROADCAST, NativeWin32.WM_ANONLINK_SHOW, IntPtr.Zero, IntPtr.Zero);
+                    }
                     return;
                 }
 
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new AnonLinkTrayContext(projectRoot, backgroundMode));
+                Application.Run(new AnonLinkAppContext(projectRoot, backgroundMode));
             }
         }
 
@@ -275,80 +136,183 @@ namespace AnonLinkDesktop
             if (File.Exists(pfx86)) return pfx86;
             return null;
         }
+    }
 
-        public static void OpenAppWindow(string url)
+    sealed class MainForm : Form
+    {
+        private readonly WebView2 webView;
+        private readonly Label loadingLabel;
+        private readonly string targetUrl;
+        private readonly Action onHideToTray;
+        private bool webViewInitialized;
+        public bool AllowRealClose { get; set; }
+
+        public MainForm(Icon appIcon, string url, Action hideCallback)
         {
-            string profileDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "AnonLink",
-                "DesktopProfile"
-            );
-            try { Directory.CreateDirectory(profileDir); } catch { }
+            targetUrl = url;
+            onHideToTray = hideCallback;
 
-            string[] browserCandidates = new[]
+            Text = "AnonLink";
+            Icon = appIcon;
+            Size = new Size(1240, 820);
+            MinimumSize = new Size(420, 560);
+            StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Color.FromArgb(15, 18, 22);
+
+            loadingLabel = new Label
             {
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft\Edge\Application\msedge.exe"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Microsoft\Edge\Application\msedge.exe"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Google\Chrome\Application\chrome.exe"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Google\Chrome\Application\chrome.exe")
+                Text = "Starting AnonLink server…",
+                ForeColor = Color.FromArgb(238, 242, 247),
+                BackColor = Color.FromArgb(15, 18, 22),
+                Font = new Font("Segoe UI", 12f, FontStyle.Regular),
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleCenter
             };
 
-            foreach (string browser in browserCandidates)
+            webView = new WebView2
             {
-                if (File.Exists(browser))
-                {
-                    try
-                    {
-                        ProcessStartInfo psi = new ProcessStartInfo
-                        {
-                            FileName = browser,
-                            Arguments = string.Format(
-                                "--app=\"{0}\" --user-data-dir=\"{1}\" --window-size=1240,820 --disable-features=Translate",
-                                url,
-                                profileDir
-                            ),
-                            UseShellExecute = false
-                        };
-                        Process.Start(psi);
-                        NativeTaskbar.ApplyIconAsync(Application.ExecutablePath);
-                        return;
-                    }
-                    catch { }
-                }
+                Dock = DockStyle.Fill,
+                Visible = false,
+                DefaultBackgroundColor = Color.FromArgb(15, 18, 22)
+            };
+
+            Controls.Add(webView);
+            Controls.Add(loadingLabel);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            NativeWin32.ApplyDarkTitleBar(Handle);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (NativeWin32.WM_ANONLINK_SHOW != 0 && m.Msg == NativeWin32.WM_ANONLINK_SHOW)
+            {
+                ShowAndActivate();
+                return;
+            }
+            base.WndProc(ref m);
+        }
+
+        public void ShowAndActivate()
+        {
+            if (!Visible) Show();
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+            BringToFront();
+        }
+
+        public async void EnsureWebViewLoaded()
+        {
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action(EnsureWebViewLoaded));
+                return;
+            }
+
+            if (webViewInitialized)
+            {
+                try { webView.CoreWebView2.Reload(); } catch { }
+                return;
             }
 
             try
             {
-                Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+                string userData = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "AnonLink",
+                    "WebView2Data"
+                );
+                Directory.CreateDirectory(userData);
+                CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, userData);
+                await webView.EnsureCoreWebView2Async(env);
+
+                webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
+                webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
+                webView.CoreWebView2.Settings.AreDevToolsEnabled = true;
+
+                // Open external links clicked in chat inside default browser
+                webView.CoreWebView2.NewWindowRequested += (s, args) =>
+                {
+                    try
+                    {
+                        string uri = args.Uri ?? "";
+                        if (uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                            uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                        {
+                            args.Handled = true;
+                            Process.Start(new ProcessStartInfo { FileName = uri, UseShellExecute = true });
+                        }
+                    }
+                    catch { }
+                };
+
+                webView.CoreWebView2.NavigationCompleted += (s, args) =>
+                {
+                    loadingLabel.Visible = false;
+                    webView.Visible = true;
+                };
+
+                webViewInitialized = true;
+                webView.CoreWebView2.Navigate(targetUrl);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                loadingLabel.Text = "Could not load embedded WebView2:\n" + ex.Message + "\n\nOpen " + targetUrl + " in your browser.";
+            }
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (!AllowRealClose && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                Hide();
+                if (onHideToTray != null) onHideToTray();
+                return;
+            }
+            base.OnFormClosing(e);
         }
     }
 
-    sealed class AnonLinkTrayContext : ApplicationContext
+    sealed class AnonLinkAppContext : ApplicationContext
     {
         private const int ServerPort = 8787;
         private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string RunValueName = "AnonLink";
 
         private readonly string projectRoot;
+        private readonly Icon appIcon;
         private readonly NotifyIcon trayIcon;
         private readonly ToolStripMenuItem copyUrlItem;
         private readonly ToolStripMenuItem startupItem;
         private readonly ToolStripMenuItem statusItem;
+        private readonly MainForm mainForm;
 
         private Process serverProcess;
         private bool managedServer;
+        private bool shownTrayHint;
         private string primaryLanUrl = "http://localhost:" + ServerPort;
         private string groupName = "AnonLink";
 
-        public AnonLinkTrayContext(string root, bool backgroundMode)
+        public AnonLinkAppContext(string root, bool backgroundMode)
         {
             projectRoot = root;
 
-            Icon appIcon = null;
-            try { appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-            if (appIcon == null) appIcon = SystemIcons.Application;
+            Icon extracted = null;
+            try { extracted = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            appIcon = extracted ?? SystemIcons.Application;
+
+            mainForm = new MainForm(appIcon, "http://localhost:" + ServerPort, () =>
+            {
+                if (!shownTrayHint)
+                {
+                    shownTrayHint = true;
+                    trayIcon.ShowBalloonTip(2500, "AnonLink is still running", "Minimized to System Tray so LAN clients stay connected.", ToolTipIcon.Info);
+                }
+            });
 
             ContextMenuStrip menu = new ContextMenuStrip();
 
@@ -392,22 +356,22 @@ namespace AnonLinkDesktop
             };
             trayIcon.DoubleClick += (s, e) => OnOpen();
 
-            ThreadPool.QueueUserWorkItem(_ => BootAndLaunch(!backgroundMode));
+            if (!backgroundMode)
+            {
+                mainForm.ShowAndActivate();
+            }
+
+            ThreadPool.QueueUserWorkItem(_ => BootAndLoad());
         }
 
-        private void BootAndLaunch(bool openWindow)
+        private void BootAndLoad()
         {
             bool ready = EnsureServerRunning();
             if (ready)
             {
                 RefreshServerInfo();
-                if (openWindow) Program.OpenAppWindow("http://localhost:" + ServerPort);
-                trayIcon.ShowBalloonTip(
-                    3500,
-                    groupName + " is running",
-                    "Clients can join at: " + primaryLanUrl,
-                    ToolTipIcon.Info
-                );
+                mainForm.EnsureWebViewLoaded();
+                trayIcon.ShowBalloonTip(3000, groupName + " is running", "Clients join at: " + primaryLanUrl, ToolTipIcon.Info);
             }
             else
             {
@@ -428,10 +392,7 @@ namespace AnonLinkDesktop
                     return true;
                 }
             }
-            catch
-            {
-                return false;
-            }
+            catch { return false; }
         }
 
         private bool EnsureServerRunning()
@@ -553,12 +514,13 @@ namespace AnonLinkDesktop
 
         private void OnOpen()
         {
+            mainForm.ShowAndActivate();
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 if (EnsureServerRunning())
                 {
                     RefreshServerInfo();
-                    Program.OpenAppWindow("http://localhost:" + ServerPort);
+                    mainForm.EnsureWebViewLoaded();
                 }
             });
         }
@@ -612,8 +574,7 @@ namespace AnonLinkDesktop
                     }
                     else
                     {
-                        string val = "\"" + Application.ExecutablePath + "\" --background";
-                        key.SetValue(RunValueName, val);
+                        key.SetValue(RunValueName, "\"" + Application.ExecutablePath + "\" --background");
                         startupItem.Checked = true;
                         trayIcon.ShowBalloonTip(2000, "AnonLink", "Will start silently in tray when Windows boots.", ToolTipIcon.Info);
                     }
@@ -662,6 +623,7 @@ namespace AnonLinkDesktop
                 if (EnsureServerRunning())
                 {
                     RefreshServerInfo();
+                    mainForm.EnsureWebViewLoaded();
                     trayIcon.ShowBalloonTip(2500, "Server restarted", primaryLanUrl, ToolTipIcon.Info);
                 }
             });
@@ -671,11 +633,7 @@ namespace AnonLinkDesktop
         {
             if (managedServer && serverProcess != null)
             {
-                try
-                {
-                    if (!serverProcess.HasExited) serverProcess.Kill();
-                }
-                catch { }
+                try { if (!serverProcess.HasExited) serverProcess.Kill(); } catch { }
                 serverProcess = null;
                 managedServer = false;
             }
@@ -684,6 +642,8 @@ namespace AnonLinkDesktop
         private void OnQuit()
         {
             StopManagedServer();
+            mainForm.AllowRealClose = true;
+            mainForm.Close();
             trayIcon.Visible = false;
             trayIcon.Dispose();
             ExitThread();

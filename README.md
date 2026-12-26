@@ -37,10 +37,11 @@ AnonLink-Data/
 ## Quick Start
 
 ### Windows PC Desktop App (`dist/AnonLink.exe`)
-Run **[dist/AnonLink.exe](dist/AnonLink.exe)** for a standalone frameless desktop window (no browser tabs or address bar) with a **Windows System Tray** icon:
+Run **[dist/AnonLink.exe](dist/AnonLink.exe)** for a **native Windows desktop app** (WinForms + embedded WebView2) owned directly by `AnonLink.exe`:
+- **Pin to Taskbar keeps the AnonLink Cobalt-Blue icon permanently** (does not depend on or switch to Microsoft Edge!)
 - Auto-starts the AnonLink LAN server silently in the background (or attaches if already running)
+- Closing the window minimizes to the **Windows System Tray** so LAN clients stay connected
 - Right-click the tray icon to **Open AnonLink**, **Copy LAN URL**, **Open Storage Folder (`AnonLink-Data`)**, toggle **Start with Windows**, **Create Desktop & Start Menu Shortcuts**, **Restart Server**, or **Quit**
-- Double-click the tray icon anytime to reopen the window
 
 Or launch via script:
 Double-click **`start-anonlink.bat`** or run:

@@ -8,6 +8,9 @@ node_modules/
 Thumbs.db
 *.log
 
+# Desktop downloaded SDK cache
+desktop/webview2-sdk/
+
 # Android build caches & local SDK paths
 android/.gradle/
 android/build/
