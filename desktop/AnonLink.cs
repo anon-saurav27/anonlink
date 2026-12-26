@@ -6,6 +6,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -16,11 +17,188 @@ using Microsoft.Win32;
 [assembly: AssemblyDescription("Private LAN group chat, notes, gallery, and unlimited file & folder transfer app")]
 [assembly: AssemblyCompany("AnonLink")]
 [assembly: AssemblyProduct("AnonLink Desktop")]
-[assembly: AssemblyVersion("1.2.1.0")]
-[assembly: AssemblyFileVersion("1.2.1.0")]
+[assembly: AssemblyVersion("1.2.2.0")]
+[assembly: AssemblyFileVersion("1.2.2.0")]
 
 namespace AnonLinkDesktop
 {
+    internal static class NativeTaskbar
+    {
+        public const string AppUserModelId = "AnonLink.Desktop.App";
+
+        private const int WM_SETICON = 0x0080;
+        private static readonly IntPtr ICON_SMALL = IntPtr.Zero;
+        private static readonly IntPtr ICON_BIG = new IntPtr(1);
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        public static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint ExtractIconEx(string lpszFile, int nIconIndex, out IntPtr phiconLarge, out IntPtr phiconSmall, uint nIcons);
+
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr hIcon);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+        [DllImport("shell32.dll")]
+        private static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore propertyStore);
+
+        [DllImport("ole32.dll")]
+        private static extern int PropVariantClear(ref PROPVARIANT pvar);
+
+        [ComImport]
+        [Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IPropertyStore
+        {
+            [PreserveSig] int GetCount(out uint cProps);
+            [PreserveSig] int GetAt(uint iProp, out PROPERTYKEY pkey);
+            [PreserveSig] int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
+            [PreserveSig] int SetValue(ref PROPERTYKEY key, ref PROPVARIANT pv);
+            [PreserveSig] int Commit();
+        }
+
+        [StructLayout(LayoutKind.Sequential, Pack = 4)]
+        private struct PROPERTYKEY
+        {
+            public Guid fmtid;
+            public uint pid;
+            public PROPERTYKEY(Guid guid, uint id) { fmtid = guid; pid = id; }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROPVARIANT
+        {
+            public ushort vt;
+            public ushort wReserved1;
+            public ushort wReserved2;
+            public ushort wReserved3;
+            public IntPtr pwszVal;
+            public IntPtr padding;
+        }
+
+        private static readonly Guid PKEY_AppUserModel_Guid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+        private static PROPERTYKEY PKEY_RelaunchCommand = new PROPERTYKEY(PKEY_AppUserModel_Guid, 2);
+        private static PROPERTYKEY PKEY_RelaunchIconResource = new PROPERTYKEY(PKEY_AppUserModel_Guid, 3);
+        private static PROPERTYKEY PKEY_RelaunchDisplayNameResource = new PROPERTYKEY(PKEY_AppUserModel_Guid, 4);
+        private static PROPERTYKEY PKEY_AppUserModelID = new PROPERTYKEY(PKEY_AppUserModel_Guid, 5);
+        private const ushort VT_LPWSTR = 31;
+
+        private static void SetStringProp(IPropertyStore store, ref PROPERTYKEY key, string value)
+        {
+            PROPVARIANT pv = new PROPVARIANT();
+            pv.vt = VT_LPWSTR;
+            pv.pwszVal = Marshal.StringToCoTaskMemUni(value);
+            try
+            {
+                store.SetValue(ref key, ref pv);
+            }
+            finally
+            {
+                PropVariantClear(ref pv);
+            }
+        }
+
+        private static IntPtr FindAnonLinkAppWindow()
+        {
+            IntPtr found = IntPtr.Zero;
+            StringBuilder titleBuf = new StringBuilder(512);
+            StringBuilder classBuf = new StringBuilder(256);
+
+            EnumWindows((hwnd, lParam) =>
+            {
+                if (!IsWindowVisible(hwnd)) return true;
+                titleBuf.Clear();
+                GetWindowText(hwnd, titleBuf, titleBuf.Capacity);
+                string title = titleBuf.ToString();
+                if (title.IndexOf("AnonLink", StringComparison.OrdinalIgnoreCase) < 0) return true;
+
+                classBuf.Clear();
+                GetClassName(hwnd, classBuf, classBuf.Capacity);
+                string cls = classBuf.ToString();
+                if (cls.StartsWith("Chrome_WidgetWin", StringComparison.OrdinalIgnoreCase))
+                {
+                    found = hwnd;
+                    return false;
+                }
+                return true;
+            }, IntPtr.Zero);
+
+            return found;
+        }
+
+        private static void ApplyToWindow(IntPtr hwnd, string exePath)
+        {
+            // 1. Set explicit AppUserModelID + Relaunch metadata so Windows ungroups from Edge/Chrome
+            try
+            {
+                Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+                IPropertyStore store;
+                if (SHGetPropertyStoreForWindow(hwnd, ref iid, out store) == 0 && store != null)
+                {
+                    SetStringProp(store, ref PKEY_AppUserModelID, AppUserModelId);
+                    SetStringProp(store, ref PKEY_RelaunchCommand, "\"" + exePath + "\"");
+                    SetStringProp(store, ref PKEY_RelaunchIconResource, exePath + ",0");
+                    SetStringProp(store, ref PKEY_RelaunchDisplayNameResource, "AnonLink");
+                    store.Commit();
+                    Marshal.ReleaseComObject(store);
+                }
+            }
+            catch { }
+
+            // 2. Replace window small & big icon handles with AnonLink.exe's embedded icon
+            try
+            {
+                IntPtr hLarge = IntPtr.Zero;
+                IntPtr hSmall = IntPtr.Zero;
+                ExtractIconEx(exePath, 0, out hLarge, out hSmall, 1);
+                if (hLarge != IntPtr.Zero) SendMessage(hwnd, WM_SETICON, ICON_BIG, hLarge);
+                if (hSmall != IntPtr.Zero) SendMessage(hwnd, WM_SETICON, ICON_SMALL, hSmall);
+            }
+            catch { }
+        }
+
+        public static void ApplyIconAsync(string exePath)
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    IntPtr hwnd = IntPtr.Zero;
+                    for (int i = 0; i < 40; i++)
+                    {
+                        hwnd = FindAnonLinkAppWindow();
+                        if (hwnd != IntPtr.Zero) break;
+                        Thread.Sleep(150);
+                    }
+                    if (hwnd == IntPtr.Zero) return;
+                    ApplyToWindow(hwnd, exePath);
+                    // Re-apply after Chromium finishes painting the favicon/title
+                    Thread.Sleep(1500);
+                    ApplyToWindow(hwnd, exePath);
+                    Thread.Sleep(2500);
+                    ApplyToWindow(hwnd, exePath);
+                }
+                catch { }
+            });
+        }
+    }
     static class Program
     {
         private const string MutexName = @"Local\AnonLinkDesktopApp_8787";
@@ -29,6 +207,8 @@ namespace AnonLinkDesktop
         [STAThread]
         static void Main(string[] args)
         {
+            try { NativeTaskbar.SetCurrentProcessExplicitAppUserModelID(NativeTaskbar.AppUserModelId); } catch { }
+
             bool backgroundMode = false;
             bool openOnly = false;
             foreach (string arg in args)
@@ -130,6 +310,7 @@ namespace AnonLinkDesktop
                             UseShellExecute = false
                         };
                         Process.Start(psi);
+                        NativeTaskbar.ApplyIconAsync(Application.ExecutablePath);
                         return;
                     }
                     catch { }

@@ -110,6 +110,16 @@ $bw.Close()
 $fs.Close()
 Write-Output "[build-pc] Generated icon: $icoPath"
 
+# Also export web/PWA icons so Edge/Chrome --app mode and browsers always get crisp icons
+$webappDir = Join-Path $root 'webapp'
+if (Test-Path $webappDir) {
+  $favPath = Join-Path $webappDir 'favicon.ico'
+  Copy-Item -Force $icoPath $favPath
+  [System.IO.File]::WriteAllBytes((Join-Path $webappDir 'icon-192.png'), (Render-IconPngBytes 192))
+  [System.IO.File]::WriteAllBytes((Join-Path $webappDir 'icon-512.png'), (Render-IconPngBytes 512))
+  Write-Output "[build-pc] Exported webapp/favicon.ico, icon-192.png, icon-512.png"
+}
+
 # Compile native WinForms Desktop App via built-in .NET csc.exe
 $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path $csc)) {

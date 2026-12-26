@@ -1,4 +1,4 @@
-const CACHE_NAME = 'anonlink-shell-v1';
+const CACHE_NAME = 'anonlink-shell-v2';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -6,6 +6,9 @@ const SHELL_ASSETS = [
   '/app.js',
   '/qr.js',
   '/icon.svg',
+  '/favicon.ico',
+  '/icon-192.png',
+  '/icon-512.png',
   '/manifest.webmanifest',
 ];
 
